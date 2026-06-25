@@ -1,6 +1,11 @@
 /* =====================================================================
-   app.js — the controller. Wires up the buttons, the player loop,
-   click-to-inspect, the activity log, progress bar and shortcuts.
+   app.js — the controller. Two-phase, gated flow:
+     1) "Run CI"  → runs the CI pipeline steps.
+     2) "Deploy to Kubernetes" (unlocked only after CI) → runs the
+        cluster deployment steps.
+   After deploying, the live "Cluster actions" (chaos, rolling update,
+   autoscaling, load test) become available. Also handles click-to-inspect,
+   the activity log, progress bar, status chips, toasts and shortcuts.
    ===================================================================== */
 window.KV = window.KV || {};
 
@@ -12,11 +17,16 @@ window.KV = window.KV || {};
     RUN: "③ Run",
     SERVE: "④ Serve",
   };
+  const CI_END = KV.CI_END; // last CI step index
+  const LAST = KV.steps.length - 1;
 
-  // ----- player state -----
+  // ----- controller state -----
+  // stage: "idle" → "ci" (done) → "deployed"
+  let stage = "idle";
   let currentStep = -1; // index of the last completed step
-  let running = false; // auto-play in progress
+  let running = false; // a sequence (CI or deploy) is auto-playing
   let paused = false;
+  let busy = false; // a one-off cluster action is animating
   let activeToken = null; // cancellation token for the in-flight run
 
   // ----- dom refs -----
@@ -25,27 +35,43 @@ window.KV = window.KV || {};
 
   function cacheDom() {
     [
-      "btn-deploy",
+      "btn-ci",
+      "btn-kube",
       "btn-pause",
-      "btn-prev",
-      "btn-next",
       "btn-reset",
+      "btn-chaos",
+      "btn-rolling",
+      "btn-scaleup",
+      "btn-scaledown",
+      "btn-load",
       "speed",
       "speed-val",
       "overlay",
-      "overlay-deploy",
+      "overlay-ci",
       "step-phase",
       "step-counter",
       "step-title",
       "step-text",
       "progress-fill",
+      "stat-version",
+      "stat-replicas",
+      "stat-health",
+      "actions-card",
+      "actions-hint",
       "log",
+      "toast",
       "detail-empty",
       "detail-body",
       "detail-icon",
       "detail-name",
       "detail-kind",
       "detail-desc",
+      "popup",
+      "popup-close",
+      "popup-icon",
+      "popup-name",
+      "popup-kind",
+      "popup-desc",
     ].forEach((id) => (dom[id] = $(id)));
   }
 
@@ -88,53 +114,104 @@ window.KV = window.KV || {};
     dom["step-counter"].textContent = `0 / ${KV.steps.length}`;
     dom["step-title"].textContent = "Welcome 👋";
     dom["step-text"].innerHTML =
-      "Press <strong>Deploy</strong> to begin, or click components to explore.";
+      "Press <strong>Run CI</strong> to build your app, then " +
+      "<strong>Deploy to Kubernetes</strong>. Click any box to explore it.";
     dom["progress-fill"].style.width = "0%";
     setPhaseChips(null);
   }
 
-  function addLog(step, i) {
+  // ----- activity log -----
+  function logLine(text, cls) {
     const li = document.createElement("li");
-    li.className = step.phase.toLowerCase();
-    li.innerHTML = `<span class="log-time">${String(i + 1).padStart(2, "0")}</span>${step.log}`;
+    li.className = cls || "";
+    const n = dom["log"].children.length + 1;
+    li.innerHTML = `<span class="log-time">${String(n).padStart(2, "0")}</span>${text}`;
     dom["log"].appendChild(li);
     dom["log"].scrollTop = dom["log"].scrollHeight;
   }
-
-  function rebuildLog(uptoIndex) {
-    dom["log"].innerHTML = "";
-    for (let i = 0; i <= uptoIndex; i++) addLog(KV.steps[i], i);
+  function addLog(step) {
+    logLine(step.log, step.phase.toLowerCase());
   }
 
-  // ----- controls enable/disable -----
+  // ----- toast -----
+  let toastTimer = null;
+  function toast(msg) {
+    const t = dom["toast"];
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+
+  // ----- deployment status chips -----
+  function refreshStatus() {
+    const deployed = stage === "deployed";
+    const st = KV.actions.getStatus();
+    dom["stat-version"].textContent = deployed ? st.tag : "—";
+    dom["stat-replicas"].textContent = deployed
+      ? `${st.replicas} / ${st.max}`
+      : "—";
+    dom["stat-health"].textContent = deployed
+      ? st.healthy
+        ? "🟢 Healthy"
+        : "🟠 Healing"
+      : "—";
+  }
+
+  // ----- controls enable/disable + labels -----
   function setControls() {
-    const atEnd = currentStep >= KV.steps.length - 1;
+    const ciDone = stage === "ci" || stage === "deployed";
+    const deployed = stage === "deployed";
+
+    // Run CI
+    dom["btn-ci"].disabled = running || busy;
+    dom["btn-ci"].innerHTML =
+      stage === "idle"
+        ? '<span class="btn-icon">🚀</span> Run CI'
+        : '<span class="btn-icon">↻</span> Re-run CI';
+
+    // Deploy to Kubernetes (gated on CI)
+    dom["btn-kube"].disabled = !ciDone || deployed || running || busy;
+    dom["btn-kube"].classList.toggle("ready", ciDone && !deployed);
+    dom["btn-kube"].innerHTML = deployed
+      ? '<span class="btn-icon">✅</span> Deployed'
+      : ciDone
+        ? '<span class="btn-icon">☸️</span> Deploy to Kubernetes'
+        : '<span class="btn-icon">☸️</span> Deploy to Kubernetes <span class="lock">🔒</span>';
+
+    // Pause
     dom["btn-pause"].disabled = !running;
-    dom["btn-prev"].disabled = running || currentStep < 0;
-    dom["btn-next"].disabled = running || atEnd;
-    dom["btn-deploy"].disabled = running;
-    dom["btn-deploy"].innerHTML =
-      atEnd && !running
-        ? '<span class="btn-icon">↻</span> Replay'
-        : '<span class="btn-icon">🚀</span> Deploy';
     dom["btn-pause"].innerHTML = paused
       ? '<span class="btn-icon">▶️</span> Resume'
       : '<span class="btn-icon">⏸️</span> Pause';
+
+    // Cluster actions (only after deploy, when nothing else is animating)
+    const live = deployed && !running && !busy;
+    const st = KV.actions.getStatus();
+    dom["btn-chaos"].disabled = !live;
+    dom["btn-rolling"].disabled = !live;
+    dom["btn-scaleup"].disabled = !live || st.replicas >= st.max;
+    dom["btn-scaledown"].disabled = !live || st.replicas <= st.min;
+    dom["btn-load"].disabled = !live;
+    dom["actions-card"].classList.toggle("unlocked", deployed);
+    dom["actions-hint"].textContent = deployed
+      ? "Try these on your live cluster:"
+      : "🔒 Deploy first to unlock live actions.";
   }
 
   function hideOverlay() {
     dom["overlay"].classList.add("hidden");
   }
 
-  // ----- run one step -----
-  async function runStep(i, token, instant) {
+  // ----- run one step of the scripted sequence -----
+  async function runStep(i, token) {
     updateStepPanel(i);
     setProgress(i);
-    if (!instant) addLog(KV.steps[i], i);
-    await KV.anim.runActions(KV.steps[i].actions, token, instant);
+    addLog(KV.steps[i]);
+    await KV.anim.runActions(KV.steps[i].actions, token, false);
   }
 
-  // ----- auto play from currentStep+1 → end -----
   function waitWhilePaused(token) {
     return new Promise((resolve) => {
       (function check() {
@@ -144,28 +221,51 @@ window.KV = window.KV || {};
     });
   }
 
-  async function play() {
-    if (running) return;
-    hideOverlay();
-    if (currentStep >= KV.steps.length - 1) reset(); // replay from scratch
-
+  // ----- play a contiguous range of steps -----
+  async function playRange(from, to) {
     running = true;
     paused = false;
     const token = newToken();
     setControls();
 
-    for (let i = currentStep + 1; i < KV.steps.length; i++) {
+    for (let i = from; i <= to; i++) {
       await waitWhilePaused(token);
       if (token.cancelled) break;
-      await runStep(i, token, false);
+      await runStep(i, token);
       if (token.cancelled) break;
       currentStep = i;
       setProgress(i);
-      await KV.anim.delay(450, token);
+      await KV.anim.delay(380, token);
     }
 
     running = false;
     paused = false;
+    return !token.cancelled;
+  }
+
+  // ----- phase 1: CI pipeline -----
+  async function runCI() {
+    if (running || busy) return;
+    hideOverlay();
+    if (stage !== "idle") reset(); // re-run from a clean slate
+    const ok = await playRange(0, CI_END);
+    if (ok) {
+      stage = "ci";
+      toast("✅ CI passed — “Deploy to Kubernetes” is now unlocked");
+    }
+    setControls();
+  }
+
+  // ----- phase 2: deploy into the cluster (only after CI) -----
+  async function deployToKube() {
+    if (running || busy || stage !== "ci") return;
+    hideOverlay();
+    const ok = await playRange(CI_END + 1, LAST);
+    if (ok) {
+      stage = "deployed";
+      refreshStatus();
+      toast("🎉 Deployed! Now try the Cluster actions →");
+    }
     setControls();
   }
 
@@ -175,47 +275,20 @@ window.KV = window.KV || {};
     setControls();
   }
 
-  // ----- single step forward (manual) -----
-  async function next() {
-    if (running || currentStep >= KV.steps.length - 1) return;
-    hideOverlay();
+  // ----- run a one-off live cluster action -----
+  async function runAction(fn) {
+    if (running || busy || stage !== "deployed") return;
+    busy = true;
+    setControls();
     const token = newToken();
-    const i = currentStep + 1;
-    dom["btn-next"].disabled = true;
-    dom["btn-prev"].disabled = true;
-    await runStep(i, token, false);
-    if (!token.cancelled) {
-      currentStep = i;
-      setProgress(i);
+    KV.actions.setToken(token);
+    try {
+      await fn();
+    } finally {
+      busy = false;
+      refreshStatus();
+      setControls();
     }
-    setControls();
-  }
-
-  // ----- jump to a step instantly (used by Prev) -----
-  function seek(target) {
-    cancelActive();
-    running = false;
-    paused = false;
-    KV.anim.reset();
-    for (let i = 0; i <= target; i++) {
-      updateStepPanel(i);
-      KV.anim.runActions(KV.steps[i].actions, null, true); // instant
-    }
-    currentStep = target;
-    if (target >= 0) {
-      updateStepPanel(target);
-      setProgress(target);
-      rebuildLog(target);
-    } else {
-      resetPanel();
-      dom["log"].innerHTML = "";
-    }
-    setControls();
-  }
-
-  function prev() {
-    if (running || currentStep < 0) return;
-    seek(currentStep - 1);
   }
 
   // ----- reset -----
@@ -223,10 +296,14 @@ window.KV = window.KV || {};
     cancelActive();
     running = false;
     paused = false;
+    busy = false;
+    stage = "idle";
     currentStep = -1;
     KV.anim.reset();
+    KV.actions.reset();
     dom["log"].innerHTML = "";
     resetPanel();
+    refreshStatus();
     clearSelection();
     setControls();
   }
@@ -239,6 +316,7 @@ window.KV = window.KV || {};
       if (g) g.classList.remove("selected");
     }
     selectedId = null;
+    hidePopup();
   }
   function selectComponent(id) {
     const c = KV.components[id];
@@ -248,12 +326,58 @@ window.KV = window.KV || {};
     const g = KV.diagram.compEl(id);
     if (g) g.classList.add("selected");
 
+    // 1) update the side-panel inspector
     dom["detail-empty"].classList.add("hidden");
     dom["detail-body"].classList.remove("hidden");
     dom["detail-icon"].textContent = c.icon;
     dom["detail-name"].textContent = c.label;
     dom["detail-kind"].textContent = c.kind || c.group;
     dom["detail-desc"].textContent = c.desc;
+
+    // 2) show a popup right next to the clicked component
+    showPopup(c, g);
+  }
+
+  // ----- floating popup positioned beside the clicked component -----
+  function showPopup(c, g) {
+    const popup = dom["popup"];
+    const wrap = document.querySelector(".svg-wrap");
+    if (!popup || !wrap || !g) return;
+
+    dom["popup-icon"].textContent = c.icon;
+    dom["popup-name"].textContent = c.label;
+    dom["popup-kind"].textContent = c.kind || c.group;
+    dom["popup-desc"].textContent = c.desc;
+
+    // make it measurable, then position it
+    popup.classList.remove("hidden");
+    const wrapRect = wrap.getBoundingClientRect();
+    const compRect = g.getBoundingClientRect();
+    const pw = popup.offsetWidth || 280;
+    const ph = popup.offsetHeight || 160;
+    const pad = 12;
+
+    // prefer to the right of the component; flip left if it would overflow
+    let left = compRect.right - wrapRect.left + pad;
+    if (left + pw > wrapRect.width - 8) {
+      left = compRect.left - wrapRect.left - pw - pad;
+    }
+    left = Math.max(8, Math.min(left, wrapRect.width - pw - 8));
+
+    // vertically center on the component, clamped inside the stage
+    let top = compRect.top - wrapRect.top + compRect.height / 2 - ph / 2;
+    top = Math.max(8, Math.min(top, wrapRect.height - ph - 8));
+
+    popup.style.left = left + "px";
+    popup.style.top = top + "px";
+    popup.classList.add("show");
+  }
+
+  function hidePopup() {
+    const popup = dom["popup"];
+    if (!popup) return;
+    popup.classList.remove("show");
+    popup.classList.add("hidden");
   }
 
   // ----- wire everything up -----
@@ -278,12 +402,36 @@ window.KV = window.KV || {};
     });
 
     // buttons
-    dom["btn-deploy"].addEventListener("click", play);
-    dom["overlay-deploy"].addEventListener("click", play);
+    dom["btn-ci"].addEventListener("click", runCI);
+    dom["overlay-ci"].addEventListener("click", runCI);
+    dom["btn-kube"].addEventListener("click", deployToKube);
     dom["btn-pause"].addEventListener("click", togglePause);
-    dom["btn-next"].addEventListener("click", next);
-    dom["btn-prev"].addEventListener("click", prev);
     dom["btn-reset"].addEventListener("click", reset);
+
+    // popup close (× button + click outside + Escape)
+    dom["popup-close"].addEventListener("click", clearSelection);
+    document.addEventListener("click", (e) => {
+      if (!selectedId) return;
+      if (e.target.closest(".comp") || e.target.closest("#popup")) return;
+      clearSelection();
+    });
+
+    // live cluster actions
+    dom["btn-chaos"].addEventListener("click", () =>
+      runAction(KV.actions.chaos),
+    );
+    dom["btn-rolling"].addEventListener("click", () =>
+      runAction(KV.actions.rollingUpdate),
+    );
+    dom["btn-scaleup"].addEventListener("click", () =>
+      runAction(KV.actions.scaleUp),
+    );
+    dom["btn-scaledown"].addEventListener("click", () =>
+      runAction(KV.actions.scaleDown),
+    );
+    dom["btn-load"].addEventListener("click", () =>
+      runAction(KV.actions.loadTest),
+    );
 
     // speed
     dom["speed"].addEventListener("input", (e) => {
@@ -291,28 +439,36 @@ window.KV = window.KV || {};
       KV.anim.setSpeed(s);
       dom["speed-val"].textContent = s + "×";
     });
+    // start a touch slower so the flow is easy to follow
+    KV.anim.setSpeed(parseFloat(dom["speed"].value));
+    dom["speed-val"].textContent = dom["speed"].value + "×";
 
     // keyboard shortcuts
     document.addEventListener("keydown", (e) => {
       const tag = (e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea") return;
+      const k = e.key.toLowerCase();
+      if (e.key === "Escape") {
+        clearSelection();
+        return;
+      }
       if (e.key === " ") {
+        // Space = primary action: run CI → deploy
         e.preventDefault();
         if (running) togglePause();
-        else play();
-      } else if (e.key === "ArrowRight") {
+        else if (stage === "idle") runCI();
+        else if (stage === "ci") deployToKube();
+      } else if (k === "p") {
         e.preventDefault();
-        next();
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        prev();
-      } else if (e.key.toLowerCase() === "r") {
+        togglePause();
+      } else if (k === "r") {
         e.preventDefault();
         reset();
       }
     });
 
     resetPanel();
+    refreshStatus();
     setControls();
   }
 
@@ -322,5 +478,6 @@ window.KV = window.KV || {};
     init();
   }
 
-  KV.app = { play, reset, next, prev };
+  // expose a tiny API (actions.js uses log + toast)
+  KV.app = { log: logLine, toast, reset, runCI, deployToKube };
 })();

@@ -11,6 +11,11 @@ Click the big **🚀 Deploy** button and watch the whole journey happen step‑b
 3. **Run** — Kubelet **pulls the image**, the runtime **creates containers & Pods**, Pods go **Running**.
 4. **Serve** — Service load‑balances, **Ingress** routes external traffic, **Persistent Volumes** mount storage.
 
+The flow is **gated like the real world**: first you **🚀 Run CI**, and only once CI is green
+does the **☸️ Deploy to Kubernetes** button unlock. After deploying, keep playing with your
+**live cluster** — 💥 kill a Pod and watch it **self‑heal**, 🔄 ship a **rolling update**,
+📈 **autoscale** with the HPA, or ⚡ fire a **load test**.
+
 Every box (Developer, Registry, API Server, Scheduler, Kubelet, Pod, Container, Service,
 Ingress, Persistent Volume, …) is **clickable** with a plain‑English explanation, so anyone
 can understand what each piece does.
@@ -21,13 +26,30 @@ can understand what each piece does.
 
 ## ✨ Features
 
-- 🚀 **One‑click Deploy** that animates the full CI → CD → Run → Serve flow.
-- 🟢 **Live state changes** — Pods start _Pending_ (dashed), containers are _created_, then turn _Running_ (green).
+- � **Gated two‑phase flow** — **Run CI** first; **Deploy to Kubernetes** only unlocks after CI passes.
+- 🚀 **Animated deployment** of the full CI → CD → Run → Serve journey.
+- 🎮 **Live cluster actions** you can trigger after deploying:
+  - 💥 **Kill a Pod** → the controller notices and **self‑heals** it back to Running.
+  - 🔄 **Rolling update** → ships a new image version (`v2.0`) Pod‑by‑Pod with zero downtime.
+  - � **Scale up / 📉 down** → the Horizontal Pod Autoscaler adds/removes replicas.
+  - ⚡ **Load test** → streams user traffic through the Ingress and load‑balances it.
+- 📊 **Live status chips** — current image version, replica count, and health.
+- �🟢 **Live state changes** — Pods start _Pending_ (dashed), containers are _created_, then turn _Running_ (green).
 - ✈️ **Animated "packets"** show code, manifests, images and traffic moving between components.
 - 🖱️ **Click any component** to read a short, beginner‑friendly description.
-- ⏯️ **Player controls** — Play, Pause, Step forward/back, Reset, and a Speed slider.
-- ⌨️ **Keyboard shortcuts** — `Space` play/pause, `→`/`←` step, `R` reset.
+- ⏯️ **Player controls** — Pause/Resume, Reset, and a Speed slider.
+- ⌨️ **Keyboard shortcuts** — `Space` run CI → deploy, `P` pause, `R` reset.
 - 📱 **Responsive** SVG that scales to any screen. **No build step, no dependencies.**
+
+---
+
+## 🎮 How to use it
+
+1. Press **🚀 Run CI** — watch the pipeline build, test, package and push the image.
+2. The **☸️ Deploy to Kubernetes** button now glows green — click it to deploy into the cluster.
+3. Once deployed, the **Cluster actions** panel unlocks. Try **💥 Kill a Pod**, **🔄 Rolling update**,
+   **📈 Scale up / 📉 down**, or **⚡ Load test**.
+4. Hit **↻ Reset** any time to start over.
 
 ---
 
@@ -79,7 +101,8 @@ kubernetes-visuals/
 │   ├── data.js        # Components, zones, links & the step-by-step script
 │   ├── diagram.js     # Builds the SVG diagram from data
 │   ├── animator.js    # Packet travel, highlights, state changes
-│   └── app.js         # Controller: buttons, player, click-to-inspect
+│   ├── actions.js     # Live cluster actions: chaos, rolling update, scaling, load test
+│   └── app.js         # Controller: gated CI→Deploy flow, click-to-inspect, status
 └── package.json       # Optional dev server script
 ```
 
@@ -106,8 +129,10 @@ User ─▶ Ingress ─▶ Service ───────────────
 
 ## 🤝 Contributing
 
-PRs welcome! Ideas: add HPA/auto‑scaling animation, rolling updates, multiple namespaces,
-or a "chaos" button that kills a Pod and shows self‑healing.
+PRs welcome! The diagram and the whole story are **data‑driven** in `js/data.js`, so you can
+change the topology or narration without touching the engine. Ideas for next steps: multiple
+namespaces, a ConfigMap/Secret mount animation, node‑failure & rescheduling, or a canary
+deployment strategy.
 
 ## 📄 License
 

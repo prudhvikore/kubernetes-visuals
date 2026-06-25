@@ -31,11 +31,20 @@
 
       <div class="controls">
         <button
-          id="btn-deploy"
+          id="btn-ci"
           class="btn btn-primary"
-          title="Run the full deployment animation"
+          title="Run the CI pipeline (build, test, package & push the image)"
         >
-          <span class="btn-icon">🚀</span> Deploy
+          <span class="btn-icon">🚀</span> Run CI
+        </button>
+        <button
+          id="btn-kube"
+          class="btn btn-deploy"
+          disabled
+          title="Deploy the image into the Kubernetes cluster (enabled after CI)"
+        >
+          <span class="btn-icon">☸️</span> Deploy to Kubernetes
+          <span class="lock">🔒</span>
         </button>
         <button
           id="btn-pause"
@@ -45,18 +54,6 @@
         >
           <span class="btn-icon">⏸️</span> Pause
         </button>
-        <div class="btn-group">
-          <button
-            id="btn-prev"
-            class="btn btn-icon-only"
-            title="Previous step (←)"
-          >
-            ◀
-          </button>
-          <button id="btn-next" class="btn btn-icon-only" title="Next step (→)">
-            ▶
-          </button>
-        </div>
         <button id="btn-reset" class="btn" title="Reset (R)">
           <span class="btn-icon">↻</span> Reset
         </button>
@@ -66,11 +63,11 @@
             id="speed"
             type="range"
             min="0.5"
-            max="2.5"
-            step="0.5"
-            value="1"
+            max="2"
+            step="0.25"
+            value="0.75"
           />
-          <span id="speed-val" class="speed-val">1×</span>
+          <span id="speed-val" class="speed-val">0.75×</span>
         </label>
       </div>
     </header>
@@ -132,16 +129,32 @@
           <div id="overlay" class="overlay">
             <div class="overlay-card">
               <div class="overlay-emoji">☸️</div>
-              <h2>Ready to deploy?</h2>
+              <h2>Ready to ship?</h2>
               <p>
-                Press <strong>🚀 Deploy</strong> to watch your code become a
-                live app on Kubernetes — or click any box on the diagram to
-                learn what it does.
+                First press <strong>🚀 Run CI</strong> to build &amp; test your
+                app. Once CI is green, the
+                <strong>☸️ Deploy to Kubernetes</strong> button unlocks — click
+                it to roll your image out to the cluster.
               </p>
-              <button id="overlay-deploy" class="btn btn-primary btn-lg">
-                🚀 Start the journey
+              <button id="overlay-ci" class="btn btn-primary btn-lg">
+                🚀 Run CI
               </button>
             </div>
+          </div>
+
+          <!-- Click-to-inspect popup (positioned near the clicked component) -->
+          <div id="popup" class="popup hidden" role="dialog" aria-modal="false">
+            <button id="popup-close" class="popup-close" aria-label="Close">
+              ×
+            </button>
+            <div class="popup-head">
+              <span id="popup-icon" class="popup-icon">📦</span>
+              <div class="popup-headtext">
+                <div id="popup-name" class="popup-name">Name</div>
+                <div id="popup-kind" class="popup-kind">Kind</div>
+              </div>
+            </div>
+            <p id="popup-desc" class="popup-desc">Description…</p>
           </div>
         </div>
       </section>
@@ -161,6 +174,75 @@
           </p>
           <div class="progress">
             <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Live deployment status -->
+        <div class="card status-card">
+          <h4 class="card-title">📊 Deployment status</h4>
+          <div class="status-grid">
+            <div class="status-item">
+              <span class="status-label">Image</span>
+              <span id="stat-version" class="status-value">—</span>
+            </div>
+            <div class="status-item">
+              <span class="status-label">Replicas</span>
+              <span id="stat-replicas" class="status-value">—</span>
+            </div>
+            <div class="status-item">
+              <span class="status-label">Health</span>
+              <span id="stat-health" class="status-value">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live cluster actions (enabled after deploy) -->
+        <div class="card actions-card" id="actions-card">
+          <h4 class="card-title">🎮 Cluster actions</h4>
+          <p class="actions-hint" id="actions-hint">
+            Deploy first to unlock live actions.
+          </p>
+          <div class="action-grid">
+            <button
+              id="btn-chaos"
+              class="action-btn act-danger"
+              disabled
+              title="Kill a random Pod and watch Kubernetes self-heal"
+            >
+              <span>💥</span> Kill a Pod
+            </button>
+            <button
+              id="btn-rolling"
+              class="action-btn act-warn"
+              disabled
+              title="Ship a new image version with zero downtime"
+            >
+              <span>🔄</span> Rolling update
+            </button>
+            <button
+              id="btn-scaleup"
+              class="action-btn act-accent"
+              disabled
+              title="Autoscale: add Pod replicas"
+            >
+              <span>📈</span> Scale up
+            </button>
+            <button
+              id="btn-scaledown"
+              class="action-btn"
+              disabled
+              title="Remove the extra Pod replicas"
+            >
+              <span>📉</span> Scale down
+            </button>
+            <button
+              id="btn-load"
+              class="action-btn act-traffic"
+              disabled
+              title="Send a burst of user traffic through the Ingress"
+            >
+              <span>⚡</span> Load test
+            </button>
           </div>
         </div>
 
@@ -205,16 +287,19 @@
 
     <footer class="app-footer">
       <span
-        >Built for learning ☸️ &nbsp;•&nbsp; Shortcuts:
-        <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> step ·
-        <kbd>R</kbd> reset</span
+        >Built for learning ☸️ &nbsp;•&nbsp; Shortcuts: <kbd>Space</kbd> run CI
+        / deploy · <kbd>P</kbd> pause · <kbd>R</kbd> reset</span
       >
     </footer>
+
+    <!-- transient toast notifications -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Scripts (classic, in order — works even when opened as a file://) -->
     <script src="js/data.js"></script>
     <script src="js/diagram.js"></script>
     <script src="js/animator.js"></script>
+    <script src="js/actions.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>

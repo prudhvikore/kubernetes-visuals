@@ -830,3 +830,312 @@ kbd {
     animation: none;
   }
 }
+
+/* =====================================================================
+   v2 — gated Kube deploy button, status chips, live cluster actions,
+   toast, and Pod self-healing / autoscaling states
+   ===================================================================== */
+
+/* ---- gated "Deploy to Kubernetes" button ---- */
+.btn-deploy {
+  background: rgba(30, 40, 86, 0.7);
+  border-style: dashed;
+}
+.btn-deploy .lock {
+  font-size: 12px;
+  margin-left: 2px;
+  opacity: 0.85;
+}
+.btn-deploy.ready {
+  background: linear-gradient(135deg, var(--green-dim), #1aa258);
+  border: 1px solid rgba(43, 213, 118, 0.6);
+  border-style: solid;
+  box-shadow: 0 0 0 0 rgba(43, 213, 118, 0.5);
+  animation: readyPulse 1.8s ease-out infinite;
+}
+.btn-deploy.ready:hover:not(:disabled) {
+  box-shadow: 0 8px 26px rgba(43, 213, 118, 0.6);
+}
+@keyframes readyPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(43, 213, 118, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(43, 213, 118, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(43, 213, 118, 0);
+  }
+}
+
+/* ---- deployment status chips ---- */
+.status-grid {
+  display: flex;
+  gap: 8px;
+}
+.status-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--panel-border);
+}
+.status-label {
+  font-size: 10.5px;
+  color: var(--text-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.status-value {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ---- live cluster actions card ---- */
+.actions-card {
+  position: relative;
+  transition: opacity 0.3s ease;
+}
+.actions-card:not(.unlocked) {
+  opacity: 0.62;
+}
+.actions-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.action-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(30, 40, 86, 0.75);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 10px 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition:
+    transform 0.12s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+.action-btn span {
+  font-size: 15px;
+}
+.action-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgba(46, 60, 120, 0.95);
+}
+.action-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+.action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+#btn-load {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.act-danger:hover:not(:disabled) {
+  background: rgba(255, 93, 108, 0.22);
+  border-color: var(--red);
+}
+.act-warn:hover:not(:disabled) {
+  background: rgba(255, 176, 32, 0.2);
+  border-color: var(--amber);
+}
+.act-accent:hover:not(:disabled) {
+  background: rgba(43, 213, 118, 0.2);
+  border-color: var(--green);
+}
+.act-traffic:hover:not(:disabled) {
+  background: rgba(54, 197, 240, 0.2);
+  border-color: var(--cyan);
+}
+
+/* ---- log accent colors for live actions ---- */
+.log li.chaos {
+  border-left-color: var(--red);
+}
+.log li.update {
+  border-left-color: var(--amber);
+}
+.log li.scale {
+  border-left-color: var(--cyan);
+}
+
+/* ---- toast ---- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 20px);
+  background: rgba(20, 28, 66, 0.96);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 11px 18px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease,
+    visibility 0.3s;
+  z-index: 50;
+  pointer-events: none;
+}
+.toast.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+/* ---- click-to-inspect popup ---- */
+.popup {
+  position: absolute;
+  width: 280px;
+  max-width: calc(100% - 16px);
+  background: linear-gradient(
+    180deg,
+    rgba(28, 38, 84, 0.98),
+    rgba(18, 26, 60, 0.98)
+  );
+  border: 1px solid rgba(120, 150, 230, 0.45);
+  border-radius: 14px;
+  box-shadow:
+    0 16px 44px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(50, 108, 229, 0.12);
+  padding: 14px 16px 16px;
+  z-index: 8;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: scale(0.92);
+  transform-origin: left center;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.popup.show {
+  opacity: 1;
+  transform: scale(1);
+}
+.popup.hidden {
+  display: none;
+}
+.popup-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  border-radius: 7px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.popup-close:hover {
+  background: rgba(255, 93, 108, 0.25);
+  color: #fff;
+}
+.popup-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 18px 10px 0;
+}
+.popup-icon {
+  font-size: 26px;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(50, 108, 229, 0.18);
+  border: 1px solid var(--panel-border);
+}
+.popup-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.popup-kind {
+  font-size: 11.5px;
+  color: var(--k8s-light);
+  font-family: var(--mono);
+}
+.popup-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+/* ---- Pod self-healing / autoscaling states ---- */
+/* let hidden Pods animate out and ignore clicks while invisible */
+.comp.creatable .comp-inner {
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.comp.creatable:not(.shown) {
+  pointer-events: none;
+}
+
+/* dying Pod: red + shake */
+.comp.state-dying .comp-box {
+  stroke: var(--red);
+  stroke-width: 2.4;
+  stroke-dasharray: 0;
+  fill: rgba(120, 30, 40, 0.55);
+}
+.comp.state-dying .comp-inner {
+  animation: shake 0.4s ease-in-out infinite;
+}
+.comp.state-dead .comp-inner {
+  opacity: 0;
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  25% {
+    transform: translateX(-3px) rotate(-1.5deg);
+  }
+  75% {
+    transform: translateX(3px) rotate(1.5deg);
+  }
+}
+
+/* ---- responsive: action grid stays usable ---- */
+@media (max-width: 680px) {
+  .status-grid {
+    flex-wrap: wrap;
+  }
+}

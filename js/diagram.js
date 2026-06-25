@@ -50,17 +50,24 @@ window.KV = window.KV || {};
       { class: "zone-box", x: z.x, y: z.y, width: z.w, height: z.h, rx: 18 },
       g,
     );
-    el(
+    const label = el(
       "text",
       { class: "zone-label", x: z.x + 16, y: z.y + 24 },
       g,
-    ).textContent = z.label;
+    );
+    label.textContent = z.label;
     if (z.sub) {
-      el(
-        "text",
-        { class: "zone-sub", x: z.x + 16, y: z.y + 40 },
-        g,
-      ).textContent = z.sub;
+      // render the sub-label INLINE, just to the right of the label, so it
+      // never collides with nested zones (e.g. the Control Plane box) below.
+      let subX = z.x + 16 + (z.label.length * 8 + 18); // safe fallback
+      try {
+        const w = label.getComputedTextLength();
+        if (w) subX = z.x + 16 + w + 14;
+      } catch (e) {
+        /* getComputedTextLength may throw if not yet laid out */
+      }
+      el("text", { class: "zone-sub", x: subX, y: z.y + 24 }, g).textContent =
+        z.sub;
     }
   }
 
@@ -109,8 +116,11 @@ window.KV = window.KV || {};
     const iconY = isBox ? 26 : c.h * 0.42;
     const labelY = isBox ? 44 : c.h * 0.74;
 
-    el("text", { class: "comp-icon", x: c.w / 2, y: iconY }, inner).textContent =
-      c.icon;
+    el(
+      "text",
+      { class: "comp-icon", x: c.w / 2, y: iconY },
+      inner,
+    ).textContent = c.icon;
     el(
       "text",
       { class: "comp-label", x: c.w / 2, y: labelY },

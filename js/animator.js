@@ -69,6 +69,30 @@ window.KV = window.KV || {};
     });
   }
 
+  /* ----- show / hide a single component (used by chaos & autoscaling) ----- */
+  function setShown(id, on) {
+    const g = KV.diagram.compEl(id);
+    if (g) g.classList.toggle("shown", !!on);
+  }
+
+  /* ----- is a creatable component currently alive on screen? ----- */
+  function isShown(id) {
+    const g = KV.diagram.compEl(id);
+    return !!(
+      g &&
+      g.classList.contains("shown") &&
+      !g.classList.contains("state-dead")
+    );
+  }
+
+  /* ----- change a component's label text (e.g. image version) ----- */
+  function setLabel(id, text) {
+    const g = KV.diagram.compEl(id);
+    if (!g) return;
+    const t = g.querySelector(".comp-label");
+    if (t) t.textContent = text;
+  }
+
   /* ----- status badge text inside a pod ----- */
   function badge(id, text, cls) {
     const g = KV.diagram.compEl(id);
@@ -222,7 +246,8 @@ window.KV = window.KV || {};
           c.startsWith("state-") ||
           c === "active" ||
           c === "pulse" ||
-          c === "shown"
+          c === "shown" ||
+          c === "selected"
         ) {
           g.classList.remove(c);
         }
@@ -231,6 +256,13 @@ window.KV = window.KV || {};
       if (b) {
         b.textContent = "";
         b.setAttribute("class", "status-badge");
+      }
+      // restore the original label (rolling updates may have changed it)
+      const id = g.dataset.id;
+      const def = id && KV.components[id];
+      if (def) {
+        const t = g.querySelector(".comp-label");
+        if (t) t.textContent = def.label;
       }
     });
     document.getElementById("layer-packets").innerHTML = "";
@@ -249,6 +281,9 @@ window.KV = window.KV || {};
     clearHighlight,
     setState,
     reveal,
+    setShown,
+    isShown,
+    setLabel,
     badge,
     pulse,
     sendPacket,
