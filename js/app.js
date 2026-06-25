@@ -40,9 +40,15 @@ window.KV = window.KV || {};
       "btn-pause",
       "btn-reset",
       "btn-chaos",
+      "btn-crash",
+      "btn-nodefail",
       "btn-rolling",
+      "btn-canary",
+      "btn-rollback",
       "btn-scaleup",
       "btn-scaledown",
+      "btn-config",
+      "btn-namespaces",
       "btn-load",
       "speed",
       "speed-val",
@@ -190,9 +196,15 @@ window.KV = window.KV || {};
     const live = deployed && !running && !busy;
     const st = KV.actions.getStatus();
     dom["btn-chaos"].disabled = !live;
+    dom["btn-crash"].disabled = !live;
+    dom["btn-nodefail"].disabled = !live;
     dom["btn-rolling"].disabled = !live;
+    dom["btn-canary"].disabled = !live;
+    dom["btn-rollback"].disabled = !live || st.version <= 1;
     dom["btn-scaleup"].disabled = !live || st.replicas >= st.max;
     dom["btn-scaledown"].disabled = !live || st.replicas <= st.min;
+    dom["btn-config"].disabled = !live;
+    dom["btn-namespaces"].disabled = !live;
     dom["btn-load"].disabled = !live;
     dom["actions-card"].classList.toggle("unlocked", deployed);
     dom["actions-hint"].textContent = deployed
@@ -420,14 +432,32 @@ window.KV = window.KV || {};
     dom["btn-chaos"].addEventListener("click", () =>
       runAction(KV.actions.chaos),
     );
+    dom["btn-crash"].addEventListener("click", () =>
+      runAction(KV.actions.crash),
+    );
+    dom["btn-nodefail"].addEventListener("click", () =>
+      runAction(KV.actions.nodeFailure),
+    );
     dom["btn-rolling"].addEventListener("click", () =>
       runAction(KV.actions.rollingUpdate),
+    );
+    dom["btn-canary"].addEventListener("click", () =>
+      runAction(KV.actions.canary),
+    );
+    dom["btn-rollback"].addEventListener("click", () =>
+      runAction(KV.actions.rollback),
     );
     dom["btn-scaleup"].addEventListener("click", () =>
       runAction(KV.actions.scaleUp),
     );
     dom["btn-scaledown"].addEventListener("click", () =>
       runAction(KV.actions.scaleDown),
+    );
+    dom["btn-config"].addEventListener("click", () =>
+      runAction(KV.actions.mountConfig),
+    );
+    dom["btn-namespaces"].addEventListener("click", () =>
+      runAction(KV.actions.namespaces),
     );
     dom["btn-load"].addEventListener("click", () =>
       runAction(KV.actions.loadTest),

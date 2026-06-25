@@ -12,6 +12,7 @@ KV.colors = {
   traffic: "#2bd576",
   storage: "#36c5f0",
   manifest: "#ffcf4a",
+  config: "#ff7eb6",
 };
 
 /* ---------------------------------------------------------------------
@@ -149,9 +150,9 @@ KV.components = {
     label: "End User",
     kind: "Internet",
     x: 1064,
-    y: 158,
+    y: 150,
     w: 178,
-    h: 52,
+    h: 58,
     desc: "A real user out on the internet sends an HTTP(S) request to reach your application.",
   },
   ingress: {
@@ -232,7 +233,7 @@ KV.components = {
     x: 86,
     y: 458,
     w: 150,
-    h: 48,
+    h: 62,
     desc: "The Kubelet is the agent on each node. It talks to the API server, pulls images, starts containers, and constantly reports Pod health.",
   },
   kproxy1: {
@@ -243,7 +244,7 @@ KV.components = {
     x: 360,
     y: 458,
     w: 150,
-    h: 48,
+    h: 62,
     desc: "kube-proxy programs the node's network rules so traffic to a Service is forwarded to one of its Pods.",
   },
   pod1a: {
@@ -328,7 +329,7 @@ KV.components = {
     x: 578,
     y: 458,
     w: 150,
-    h: 48,
+    h: 62,
     desc: "The Kubelet is the agent on each node. It talks to the API server, pulls images, starts containers, and constantly reports Pod health.",
   },
   kproxy2: {
@@ -339,7 +340,7 @@ KV.components = {
     x: 852,
     y: 458,
     w: 150,
-    h: 48,
+    h: 62,
     desc: "kube-proxy programs the node's network rules so traffic to a Service is forwarded to one of its Pods.",
   },
   pod2a: {
@@ -416,6 +417,17 @@ KV.components = {
   },
 
   /* ---- Storage ---- */
+  config: {
+    group: "config",
+    icon: "🔐",
+    label: "Config & Secrets",
+    kind: "ConfigMap · Secret",
+    x: 1064,
+    y: 466,
+    w: 178,
+    h: 96,
+    desc: "ConfigMaps hold non-secret settings (env vars, config files); Secrets hold sensitive data (passwords, tokens, TLS keys). Pods mount them as files or environment variables, so you can change configuration without rebuilding the image.",
+  },
   pv: {
     group: "storage",
     icon: "💾",
@@ -633,6 +645,7 @@ KV.steps = [
     log: "Scheduler assigned Pods to Nodes",
     actions: [
       { highlight: ["scheduler", "kubelet1", "kubelet2"] },
+      { revealLinks: [["apiserver", "scheduler"]] },
       {
         packets: [
           {

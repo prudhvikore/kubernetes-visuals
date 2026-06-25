@@ -75,6 +75,14 @@ window.KV = window.KV || {};
     if (g) g.classList.toggle("shown", !!on);
   }
 
+  /* ----- reveal structural links that have no packet of their own ----- */
+  function revealLinks(pairs) {
+    pairs.forEach(([f, t]) => {
+      const p = KV.diagram.linkEl(f, t);
+      if (p) p.classList.add("revealed");
+    });
+  }
+
   /* ----- is a creatable component currently alive on screen? ----- */
   function isShown(id) {
     const g = KV.diagram.compEl(id);
@@ -127,6 +135,9 @@ window.KV = window.KV || {};
       if (path) {
         const f = path.getAttribute("data-from");
         if (f !== opts.from) reverse = true;
+        // reveal the link permanently the first time flow crosses it, then
+        // glow it while the packet is travelling.
+        path.classList.add("revealed");
         path.classList.add("active");
       }
       const a = KV.diagram.center(opts.from);
@@ -225,6 +236,7 @@ window.KV = window.KV || {};
       if (act.highlight) highlight(act.highlight);
       if (act.state) setState(act.state.id, act.state.value);
       if (act.reveal) reveal(act.reveal);
+      if (act.revealLinks) revealLinks(act.revealLinks);
       if (act.badge) badge(act.badge.id, act.badge.text, act.badge.cls);
       if (act.pulse && !instant) pulse(act.pulse);
       if (act.celebrate && !instant) celebrate();
@@ -267,8 +279,8 @@ window.KV = window.KV || {};
     });
     document.getElementById("layer-packets").innerHTML = "";
     document
-      .querySelectorAll(".link.active")
-      .forEach((l) => l.classList.remove("active"));
+      .querySelectorAll(".link.active, .link.revealed")
+      .forEach((l) => l.classList.remove("active", "revealed"));
     document.querySelectorAll(".confetti-piece").forEach((c) => c.remove());
   }
 
@@ -281,6 +293,7 @@ window.KV = window.KV || {};
     clearHighlight,
     setState,
     reveal,
+    revealLinks,
     setShown,
     isShown,
     setLabel,

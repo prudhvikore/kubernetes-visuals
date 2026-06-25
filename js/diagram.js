@@ -113,8 +113,25 @@ window.KV = window.KV || {};
 
     // pods/containers: keep the icon+label near the top so a status badge fits below
     const isBox = c.group === "pod";
-    const iconY = isBox ? 26 : c.h * 0.42;
-    const labelY = isBox ? 44 : c.h * 0.74;
+    const hasKind =
+      c.kind && c.group !== "pod" && c.group !== "container";
+
+    // Compute vertical positions. For boxes WITH a "kind" sub-label we lay
+    // icon → label → kind out as a vertically-centered block with FIXED gaps,
+    // so the three lines never collide regardless of the box height.
+    let iconY, labelY, kindY;
+    if (isBox) {
+      iconY = 26;
+      labelY = 44;
+    } else if (hasKind) {
+      const mid = c.h / 2;
+      iconY = mid - 13; // icon uses dominant-baseline:middle
+      labelY = mid + 9; // label baseline, ~22px below the icon centre
+      kindY = mid + 24; // kind baseline, ~15px below the label
+    } else {
+      iconY = c.h * 0.4;
+      labelY = c.h * 0.76;
+    }
 
     el(
       "text",
@@ -127,10 +144,10 @@ window.KV = window.KV || {};
       inner,
     ).textContent = c.label;
 
-    if (c.kind && c.group !== "pod" && c.group !== "container") {
+    if (hasKind) {
       el(
         "text",
-        { class: "comp-sub", x: c.w / 2, y: c.h - 9 },
+        { class: "comp-sub", x: c.w / 2, y: kindY },
         inner,
       ).textContent = c.kind;
     }

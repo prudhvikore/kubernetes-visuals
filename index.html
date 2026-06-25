@@ -212,12 +212,44 @@
               <span>💥</span> Kill a Pod
             </button>
             <button
+              id="btn-crash"
+              class="action-btn act-warn"
+              disabled
+              title="A container crashes (CrashLoopBackOff) and the Kubelet restarts it in place"
+            >
+              <span>🐛</span> Crash a container
+            </button>
+            <button
+              id="btn-nodefail"
+              class="action-btn act-danger"
+              disabled
+              title="A whole Worker Node fails; Pods are lost, traffic shifts, then Pods are rescheduled"
+            >
+              <span>🔌</span> Node failure
+            </button>
+            <button
               id="btn-rolling"
               class="action-btn act-warn"
               disabled
               title="Ship a new image version with zero downtime"
             >
               <span>🔄</span> Rolling update
+            </button>
+            <button
+              id="btn-canary"
+              class="action-btn act-warn"
+              disabled
+              title="Canary deploy: roll the new version to one Pod first, then promote to all"
+            >
+              <span>🐤</span> Canary deploy
+            </button>
+            <button
+              id="btn-rollback"
+              class="action-btn act-accent"
+              disabled
+              title="Undo the last rolling update (kubectl rollout undo)"
+            >
+              <span>⏪</span> Rollback
             </button>
             <button
               id="btn-scaleup"
@@ -234,6 +266,22 @@
               title="Remove the extra Pod replicas"
             >
               <span>📉</span> Scale down
+            </button>
+            <button
+              id="btn-config"
+              class="action-btn act-config"
+              disabled
+              title="Mount a ConfigMap + Secret into every running Pod"
+            >
+              <span>🔐</span> Mount config
+            </button>
+            <button
+              id="btn-namespaces"
+              class="action-btn act-config"
+              disabled
+              title="Isolate workloads into separate namespaces (prod / staging)"
+            >
+              <span>🗂️</span> Namespaces
             </button>
             <button
               id="btn-load"
