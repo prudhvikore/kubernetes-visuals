@@ -384,7 +384,10 @@ KV.actions = (function () {
       await delay(280);
     }
     if (cancelled()) return;
-    log("✅ 'prod' & 'staging' namespaces isolate names, quotas & RBAC", "config");
+    log(
+      "✅ 'prod' & 'staging' namespaces isolate names, quotas & RBAC",
+      "config",
+    );
     toast("🗂️ Namespaces split one cluster into virtual clusters");
     await delay(1300);
     liveAll().forEach((p) => A.badge(p, "Running", "running"));
@@ -450,7 +453,12 @@ KV.actions = (function () {
       A.setState(p, "pending");
       A.badge(p, "Pending", "pending");
       A.highlight(["scheduler", kubelet, p]);
-      await pkt({ from: "registry", to: kubelet, color: "image", label: "image" });
+      await pkt({
+        from: "registry",
+        to: kubelet,
+        color: "image",
+        label: "image",
+      });
       if (cancelled()) return;
       if (version > 1) A.setLabel(info.cont, "app " + tag());
       A.setShown(info.cont, true);
@@ -516,7 +524,12 @@ KV.actions = (function () {
       A.setState(pod, "pending");
       A.badge(pod, "Updating", "pending");
       A.highlight(["registry", pinfo.kubelet, pod]);
-      await pkt({ from: "registry", to: pinfo.kubelet, color: "image", label: t });
+      await pkt({
+        from: "registry",
+        to: pinfo.kubelet,
+        color: "image",
+        label: t,
+      });
       if (cancelled()) return;
       A.setLabel(pinfo.cont, "app " + t);
       A.setState(pinfo.cont, "running");

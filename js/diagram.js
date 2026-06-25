@@ -113,8 +113,7 @@ window.KV = window.KV || {};
 
     // pods/containers: keep the icon+label near the top so a status badge fits below
     const isBox = c.group === "pod";
-    const hasKind =
-      c.kind && c.group !== "pod" && c.group !== "container";
+    const hasKind = c.kind && c.group !== "pod" && c.group !== "container";
 
     // Compute vertical positions. For boxes WITH a "kind" sub-label we lay
     // icon → label → kind out as a vertically-centered block with FIXED gaps,

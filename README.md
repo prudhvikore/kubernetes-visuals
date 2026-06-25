@@ -41,7 +41,7 @@ can understand what each piece does.
   - 🗂️ **Namespaces** → isolates workloads into separate **`prod` / `staging`** namespaces.
   - ⚡ **Load test** → streams user traffic through the Ingress and load‑balances it.
 - 📊 **Live status chips** — current image version, replica count, and health.
--  **Live state changes** — Pods start _Pending_ (dashed), containers are _created_, then turn _Running_ (green).
+- **Live state changes** — Pods start _Pending_ (dashed), containers are _created_, then turn _Running_ (green).
 - ✈️ **Animated "packets"** show code, manifests, images and traffic moving between components.
 - 🖱️ **Click any component** to read a short, beginner‑friendly description.
 - ⏯️ **Player controls** — Pause/Resume, Reset, and a Speed slider.
